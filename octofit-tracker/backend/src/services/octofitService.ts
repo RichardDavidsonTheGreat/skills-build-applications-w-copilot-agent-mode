@@ -80,6 +80,10 @@ export async function createTeam(input: unknown) {
   }
 
   const memberIds = (members as string[] | undefined)?.map((member) => new mongoose.Types.ObjectId(member)) ?? [];
+  if (new Set(memberIds.map((memberId) => memberId.toString())).size !== memberIds.length) {
+    throw Object.assign(new Error('Duplicate team members'), { status: 400 });
+  }
+
   if (memberIds.length > 0) {
     const foundMembers = await User.find({ _id: { $in: memberIds } }).lean();
     if (foundMembers.length !== memberIds.length) {
@@ -94,6 +98,10 @@ export async function createTeam(input: unknown) {
   });
 
   if (memberIds.length > 0) {
+    await Team.updateMany(
+      { _id: { $ne: team._id }, members: { $in: memberIds } },
+      { $pull: { members: { $in: memberIds } } },
+    );
     await User.updateMany(
       { _id: { $in: memberIds } },
       { $set: { team: team._id } },
@@ -141,6 +149,9 @@ export async function suggestWorkouts(userEmail: string) {
 
   const recentActivity = await Activity.findOne({ user: user._id }).sort({ occurredAt: -1 }).lean();
   let focus = user.fitnessGoal;
+  const activityDeterminesFocus = recentActivity?.type === 'run'
+    || recentActivity?.type === 'cycle'
+    || recentActivity?.type === 'strength';
 
   if (recentActivity?.type === 'run' || recentActivity?.type === 'cycle') {
     focus = 'endurance';
@@ -153,7 +164,7 @@ export async function suggestWorkouts(userEmail: string) {
     return [];
   }
 
-  const reason = recentActivity
+  const reason = activityDeterminesFocus
     ? `Matches your ${recentActivity.type} activity`
     : `Matches your ${focus} fitness goal`;
 
