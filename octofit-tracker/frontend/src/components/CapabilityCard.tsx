@@ -14,7 +14,7 @@ export function CapabilityCard<T>({ title, description, path, emptyText, getItem
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [items, setItems] = useState<unknown[]>([]);
-
+  //test
   useEffect(() => {
     let active = true;
     setLoading(true);
