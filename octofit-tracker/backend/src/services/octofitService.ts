@@ -84,35 +84,31 @@ export async function createTeam(input: unknown) {
     throw Object.assign(new Error('Duplicate team members'), { status: 400 });
   }
 
-  return mongoose.connection.transaction(async (session) => {
-    if (memberIds.length > 0) {
-      const foundMembers = await User.find({ _id: { $in: memberIds } }).session(session).lean();
-      if (foundMembers.length !== memberIds.length) {
-        throw Object.assign(new Error('Team references a missing member'), { status: 404 });
-      }
+  if (memberIds.length > 0) {
+    const foundMembers = await User.find({ _id: { $in: memberIds } }).lean();
+    if (foundMembers.length !== memberIds.length) {
+      throw Object.assign(new Error('Team references a missing member'), { status: 404 });
     }
+  }
 
-    const [team] = await Team.create([{
-      name: name.trim(),
-      mascot: mascot.trim(),
-      members: memberIds,
-    }], { session });
-
-    if (memberIds.length > 0) {
-      await Team.updateMany(
-        { _id: { $ne: team._id }, members: { $in: memberIds } },
-        { $pull: { members: { $in: memberIds } } },
-        { session },
-      );
-      await User.updateMany(
-        { _id: { $in: memberIds } },
-        { $set: { team: team._id } },
-        { session },
-      );
-    }
-
-    return team;
+  const team = await Team.create({
+    name: name.trim(),
+    mascot: mascot.trim(),
+    members: memberIds,
   });
+
+  if (memberIds.length > 0) {
+    await Team.updateMany(
+      { _id: { $ne: team._id }, members: { $in: memberIds } },
+      { $pull: { members: { $in: memberIds } } },
+    );
+    await User.updateMany(
+      { _id: { $in: memberIds } },
+      { $set: { team: team._id } },
+    );
+  }
+
+  return team;
 }
 
 export async function getLeaderboard() {
