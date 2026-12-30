@@ -99,14 +99,16 @@ done
 
 echo "Configuring MongoDB replica set for transactions..."
 mongosh --quiet --host 127.0.0.1:27017 --eval '
-  const status = db.adminCommand({ replSetGetStatus: 1 });
-  if (status.code === 94) {
+  try {
+    void db.adminCommand({ replSetGetStatus: 1 });
+  } catch (error) {
+    // 94 = NotYetInitialized
+    if (error.code !== 94) {
+      print("MongoDB must run as a replica set. Restart any existing standalone instance with --replSet rs0.");
+      throw error;
+    }
     const result = rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] });
     if (!result.ok) { printjson(result); quit(1); }
-  } else if (!status.ok) {
-    print("MongoDB must run as a replica set. Restart the existing standalone instance with --replSet rs0.");
-    printjson(status);
-    quit(1);
   }
 ' || die "MongoDB replica set configuration failed"
 
