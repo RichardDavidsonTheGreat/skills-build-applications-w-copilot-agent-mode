@@ -13,6 +13,7 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 ## Ports and environment rules
 
 - MongoDB: `27017`
+- Team creation uses MongoDB transactions and requires a replica set. Codespaces starts a single-node `rs0` replica set; an existing standalone MongoDB instance must be stopped and restarted with `--replSet rs0` before it can be initialized. Outside Codespaces, configure a replica set and use `MONGODB_URI` if necessary.
 - Express API: `8000`
 - Vite frontend: `5173`
 - The browser calls relative `/api` paths. Vite proxies them to `http://localhost:8000`, so the unauthenticated API port stays private in Codespaces. `VITE_API_BASE_URL` can override the base URL.
@@ -34,7 +35,7 @@ Record your plan here before editing code.
 - Logic tier decision: Add activity/team validation and creation. Add leaderboard aggregation. Add email-based workout matching and ranking.
 - Data tier decision: Add Mongoose validation and required fields. Complete the seed implementation.
 - Activity tracking approach: POST /api/activities validates user and team to make sure they exist and validates type, minutes, points and occurredAt to make sure the data makes sense.
-- Team management approach: Require a team name and mascot. Default members to an empty array. Preserve submitted names, mascots, and member IDs.
+- Team management approach: Require a team name and mascot. Default members to an empty array. Preserve submitted names, mascots, and member IDs, and transfer members atomically in a transaction.
 - Leaderboard approach: Aggregate activity points by team. Sort teams descending by totalPoints.
 - Workout suggestions approach: Find the user by email. Match each suggestion's focus to the user's fitness goal.
 

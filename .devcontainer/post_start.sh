@@ -43,7 +43,7 @@ start_mongod() {
   fi
   > "$LOGFILE"
   echo "Launching mongod (dbpath=/data/db, log=$LOGFILE)..."
-  mongod --dbpath /data/db --fork --logpath "$LOGFILE"
+  mongod --dbpath /data/db --replSet rs0 --bind_ip 127.0.0.1 --fork --logpath "$LOGFILE"
 }
 
 ready_check() {
@@ -97,5 +97,25 @@ for ((attempt=1; attempt<=MAX_START_TRIES; attempt++)); do
   fi
 done
 
-echo "post_start.sh completed successfully."
-exit 0
+echo "Configuring MongoDB replica set for transactions..."
+mongosh --quiet --host 127.0.0.1:27017 --eval '
+  const status = db.adminCommand({ replSetGetStatus: 1 });
+  if (status.code === 94) {
+    const result = rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] });
+    if (!result.ok) { printjson(result); quit(1); }
+  } else if (!status.ok) {
+    print("MongoDB must run as a replica set. Restart the existing standalone instance with --replSet rs0.");
+    printjson(status);
+    quit(1);
+  }
+' || die "MongoDB replica set configuration failed"
+
+for ((i=1; i<=READY_CHECK_RETRIES; i++)); do
+  if mongosh --quiet --host 127.0.0.1:27017 --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)' >/dev/null 2>&1; then
+    echo "MongoDB replica set is ready."
+    echo "post_start.sh completed successfully."
+    exit 0
+  fi
+  sleep "$READY_CHECK_INTERVAL"
+done
+die "MongoDB replica set did not elect a primary"
