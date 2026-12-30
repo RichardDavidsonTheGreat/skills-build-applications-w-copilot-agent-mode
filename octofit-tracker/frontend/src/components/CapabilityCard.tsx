@@ -56,4 +56,3 @@ export function CapabilityCard<T>({ title, description, path, emptyText, getItem
     </section>
   );
 }
-//test
